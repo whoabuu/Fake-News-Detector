@@ -1,0 +1,23 @@
+# Virtual environment
+venv/
+
+# Datasets
+*.csv
+*.zip
+
+# Models
+bert_final_model/
+bert_india_finetuned_model/
+bert_pytorch_fake_news_detector/
+*.keras
+*.pkl
+*.pt
+*.pth
+*.h5
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Mac
+.DS_Store

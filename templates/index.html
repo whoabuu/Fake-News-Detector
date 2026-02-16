@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Veritas - AI Fake News Detector</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .result-card {
+            transition: all 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200 flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-3xl mx-auto">
+        <!-- Header Section -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-white mb-2">
+                Veritas
+            </h1>
+            <p class="text-lg text-gray-400">AI-Powered Fake News Detector</p>
+        </header>
+
+        <!-- Main Application -->
+        <main class="bg-gray-800 p-6 md:p-8 rounded-2xl shadow-2xl border border-gray-700">
+            <!-- Input Area -->
+            <div>
+                <label for="news-text" class="block text-sm font-medium text-gray-300 mb-2">Paste your news article below:</label>
+                <textarea id="news-text" rows="10" class="w-full p-4 bg-gray-900 border border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-200 placeholder-gray-500 transition" placeholder="Enter news text here..."></textarea>
+            </div>
+
+            <!-- Analyze Button -->
+            <div class="mt-6 text-center">
+                <button id="analyze-btn" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-8 rounded-lg shadow-lg transform hover:scale-105 transition-transform duration-300 ease-in-out">
+                    Analyze
+                </button>
+            </div>
+            
+            <!-- Loading Spinner (hidden by default) -->
+            <div id="loader" class="hidden text-center mt-8">
+                <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-400"></div>
+                <p class="mt-2 text-gray-400">Analyzing...</p>
+            </div>
+            
+            <!-- Error Message (hidden by default) -->
+            <div id="error-message" class="hidden text-center mt-6 p-4 bg-red-900/50 text-red-300 rounded-lg border border-red-800"></div>
+
+            <!-- Results Section -->
+            <div id="results" class="hidden mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- CNN Result Card -->
+                <div id="cnn-card" class="result-card bg-gray-900 p-6 rounded-xl border border-gray-700">
+                    <h3 class="text-lg font-semibold text-gray-300 mb-2">CNN Model</h3>
+                    <p id="cnn-prediction" class="text-3xl font-bold"></p>
+                    <p id="cnn-confidence" class="text-sm text-gray-400 mt-1"></p>
+                </div>
+
+                <!-- BERT Result Card -->
+                <div id="bert-card" class="result-card bg-gray-900 p-6 rounded-xl border border-gray-700">
+                    <h3 class="text-lg font-semibold text-gray-300 mb-2">BERT Model</h3>
+                    <p id="bert-prediction" class="text-3xl font-bold"></p>
+                    <p id="bert-confidence" class="text-sm text-gray-400 mt-1"></p>
+                </div>
+            </div>
+        </main>
+
+        <footer class="text-center mt-8 text-sm text-gray-500">
+            <p>This tool provides AI-generated predictions and should be used as a supplementary guide, not as a definitive source of truth.</p>
+        </footer>
+    </div>
+
+    <script>
+        // --- JavaScript for Frontend Logic ---
+        const analyzeBtn = document.getElementById('analyze-btn');
+        const newsText = document.getElementById('news-text');
+        const resultsDiv = document.getElementById('results');
+        const loader = document.getElementById('loader');
+        const errorMessage = document.getElementById('error-message');
+
+        // Result display elements
+        const cnnPrediction = document.getElementById('cnn-prediction');
+        const cnnConfidence = document.getElementById('cnn-confidence');
+        const cnnCard = document.getElementById('cnn-card');
+
+        const bertPrediction = document.getElementById('bert-prediction');
+        const bertConfidence = document.getElementById('bert-confidence');
+        const bertCard = document.getElementById('bert-card');
+
+        analyzeBtn.addEventListener('click', async () => {
+            const text = newsText.value.trim();
+            if (!text) {
+                showError("Please enter some text to analyze.");
+                return;
+            }
+
+            // --- UI State Management ---
+            showLoader();
+
+            try {
+                // --- API Call to Flask Backend ---
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ text: text })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || 'An unknown error occurred.');
+                }
+                
+                const data = await response.json();
+                displayResults(data);
+
+            } catch (error) {
+                showError(error.message);
+            } finally {
+                hideLoader();
+            }
+        });
+        
+        function showLoader() {
+            loader.classList.remove('hidden');
+            resultsDiv.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            analyzeBtn.disabled = true;
+            analyzeBtn.textContent = 'Analyzing...';
+        }
+
+        function hideLoader() {
+            loader.classList.add('hidden');
+            analyzeBtn.disabled = false;
+            analyzeBtn.textContent = 'Analyze';
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.remove('hidden');
+            resultsDiv.classList.add('hidden');
+        }
+
+        function displayResults(data) {
+            resultsDiv.classList.remove('hidden');
+            errorMessage.classList.add('hidden');
+
+            // --- Update CNN Card ---
+            const cnnData = data.cnn_prediction;
+            updateCard(cnnCard, cnnPrediction, cnnConfidence, cnnData.label, cnnData.confidence_real);
+            
+            // --- Update BERT Card ---
+            const bertData = data.bert_prediction;
+            updateCard(bertCard, bertPrediction, bertConfidence, bertData.label, bertData.confidence_real);
+        }
+
+        function updateCard(card, predictionEl, confidenceEl, label, confidence) {
+            predictionEl.textContent = label;
+            confidenceEl.textContent = `Confidence (Real): ${(confidence * 100).toFixed(2)}%`;
+            
+            // Reset colors
+            card.classList.remove('border-green-500', 'border-red-500');
+            predictionEl.classList.remove('text-green-400', 'text-red-400');
+            
+            // Apply new colors based on prediction
+            if (label === 'Real') {
+                card.classList.add('border-green-500');
+                predictionEl.classList.add('text-green-400');
+            } else {
+                card.classList.add('border-red-500');
+                predictionEl.classList.add('text-red-400');
+            }
+        }
+    </script>
+</body>
+</html>
